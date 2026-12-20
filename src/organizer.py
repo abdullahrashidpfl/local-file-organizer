@@ -1,157 +1,105 @@
 #!/usr/bin/env python3
-"""Local File Organizer & Tagger - CLI tool to scan, tag, search, and organize files."""
+"""Local File Organizer & Tagger - Modern GUI Application with webview."""
 
-import sys
 import os
-import shutil
+import sys
+import threading
+import json
 from pathlib import Path
 from collections import defaultdict
+import shutil
+
+import webview
+
+# ── Core logic ──────────────────────────────────────────────────────────────
 
 
 def detect_file_type(filepath: Path) -> str:
-    """Detect file type using extension and content heuristics."""
+    """Detect file type using extension mapping."""
     ext = filepath.suffix.lower()
 
-    # Map extensions to categories
     extension_categories = {
-        # Documents
         '.pdf': 'document',
         '.doc': 'document',
         '.docx': 'document',
         '.txt': 'document',
-        '.rtf': 'document',
-        '.odt': 'document',
-
-        # Images
         '.jpg': 'image',
         '.jpeg': 'image',
         '.png': 'image',
         '.gif': 'image',
-        '.bmp': 'image',
-        '.tiff': 'image',
-        '.svg': 'image',
-        '.webp': 'image',
-
-        # Archives
         '.zip': 'archive',
         '.rar': 'archive',
-        '.tar': 'archive',
-        '.gz': 'archive',
-        '.bz2': 'archive',
-        '.7z': 'archive',
-
-        # Code
         '.py': 'code',
         '.js': 'code',
-        '.ts': 'code',
         '.html': 'code',
         '.css': 'code',
-        '.json': 'code',
-        '.yaml': 'code',
-        '.yml': 'code',
-        '.sh': 'code',
-        '.bat': 'code',
-
-        # Media
         '.mp3': 'media',
         '.mp4': 'media',
-        '.wav': 'media',
         '.avi': 'media',
         '.mov': 'media',
-        '.mkv': 'media',
-
-        # Others
+        '.wmv': 'media',
+        '.flv': 'media',
+        '.wav': 'audio',
+        '.flac': 'audio',
+        '.zip': 'archive',
+        '.tar': 'archive',
+        '.gz': 'archive',
     }
 
     if ext in extension_categories:
         return extension_categories[ext]
-
-    # Default category for unknown extensions
     return 'other'
 
 
-def scan_directory(directory: Path) -> dict:
-    """Scan a directory and return file categorization."""
-    if not directory.exists():
-        print(f"Error: Directory '{directory}' does not exist.")
-        return {}
+# ── File operations ─────────────────────────────────────────────────────────
 
-    if not directory.is_dir():
-        print(f"Error: '{directory}' is not a directory.")
-        return {}
+
+def scan_directory(directory: str):
+    """Scan a directory and return categorized file info."""
+    path = Path(directory)
+    if not path.exists():
+        return {'error': 'Directory does not exist'}
 
     categories = defaultdict(list)
     total_files = 0
 
-    for item in sorted(directory.rglob('*')):
+    for item in sorted(path.rglob('*')):
         if item.is_file():
             file_type = detect_file_type(item)
-            categories[file_type].append(str(item))
+            categories[file_type].append({
+                'name': item.name,
+                'path': str(item),
+                'type': file_type,
+            })
             total_files += 1
 
     return {
         'total_files': total_files,
-        'categories': {k: v for k, v in sorted(categories.items())}
+        'categories': {k: v for k, v in sorted(categories.items())},
     }
 
 
-def tag_file(filepath: Path, tags: str) -> bool:
-    """Tag a file with the given tags."""
-    try:
-        # Create or update a tag file alongside the original
-        tag_path = filepath.parent / f".{filepath.name}.tags"
-
-        # Read existing tags if present
-        existing_tags = []
-        if tag_path.exists():
-            try:
-                content = tag_path.read_text(encoding='utf-8').strip()
-                existing_tags = [t.strip() for t in content.split(',') if t.strip()]
-            except Exception:
-                existing_tags = []
-
-        # Add new tags (avoid duplicates)
-        new_tags = [t.strip() for t in tags.split(',') if t.strip()]
-        all_tags = list(set(existing_tags + new_tags))
-
-        # Write tags file
-        tag_path.write_text(','.join(all_tags), encoding='utf-8')
-        print(f"Tagged {filepath.name} as: {','.join(all_tags)}")
-        return True
-
-    except Exception as e:
-        print(f"Error tagging {filepath}: {e}")
-        return False
-
-
-def organize_directory(directory: Path) -> dict:
-    """Organize files in directory into category sub-folders."""
-    if not directory.exists():
-        print(f"Error: Directory '{directory}' does not exist.")
-        return {}
-
-    if not directory.is_dir():
-        print(f"Error: '{directory}' is not a directory.")
-        return {}
+def organize_directory(directory: str):
+    """Organize files in a directory into category sub-folders."""
+    path = Path(directory)
+    if not path.exists():
+        return {'error': 'Directory does not exist'}
 
     categories = defaultdict(list)
     moved = 0
     skipped = 0
 
-    for item in sorted(directory.rglob('*')):
+    for item in sorted(path.rglob('*')):
         if item.is_file():
             file_type = detect_file_type(item)
-            category_dir = directory / file_type
+            category_dir = path / file_type
 
-            # Create category sub-folder if it doesn't exist
             try:
-                category_dir.mkdir(exist_ok=True)
-            except Exception as e:
-                print(f"Error creating {category_dir}: {e}")
+                category_dir.mkdir(parents=True, exist_ok=True)
+            except Exception:
                 skipped += 1
                 continue
 
-            # Move file into category folder
             destination = category_dir / item.name
 
             # Handle name conflicts
@@ -165,91 +113,164 @@ def organize_directory(directory: Path) -> dict:
 
             try:
                 shutil.move(str(item), str(destination))
-                categories[file_type].append(str(destination))
+                categories[file_type].append({
+                    'name': item.name,
+                    'destination': str(destination),
+                    'type': file_type,
+                })
                 moved += 1
-                print(f"Moved: {item.name} to {file_type}/")
             except Exception as e:
-                print(f"Error moving {item.name}: {e}")
                 skipped += 1
+                categories.setdefault('error', []).append({
+                    'name': item.name,
+                    'error': str(e),
+                })
 
     return {
-        'total_files': moved + skipped,
         'moved': moved,
         'skipped': skipped,
-        'categories': {k: v for k, v in sorted(categories.items())}
+        'categories': {k: v for k, v in sorted(categories.items())},
     }
 
 
-def main():
-    """Main entry point for the CLI."""
-    if len(sys.argv) < 2:
-        print("Usage: python organizer.py <command> [args]")
-        print("\nCommands:")
-        print("  scan <directory>   - Scan directory and index files")
-        print("  organize <directory> - Organize files into category folders")
-        print("  tag <file> <tags>   - Tag a file with comma-separated tags")
-        print("  search <term>       - Search indexed files")
-        print("  list                - List all indexed files")
-        sys.exit(1)
+def tag_file(filepath: str, tags_input: str):
+    """Add tags to a file via sidecar .filename.tags file."""
+    path = Path(filepath)
+    if not path.exists():
+        return {'error': 'File does not exist'}
 
-    command = sys.argv[1].lower()
+    tag_path = path.parent / f".{path.name}.tags"
 
-    if command == 'scan':
-        if len(sys.argv) < 3:
-            print("Error: Please specify a directory to scan.")
-            sys.exit(1)
-        directory = Path(sys.argv[2])
-        result = scan_directory(directory)
-        if result:
-            print(f"Scanned {result['total_files']} files:")
-            for file_type, files in result['categories'].items():
-                print(f"  .{file_type}: {len(files)} files")
-                for f in files[:5]:  # Show first 5 per type
-                    print(f"    - {f}")
-                if len(files) > 5:
-                    print(f"    ... and {len(files) - 5} more")
+    # Read existing tags
+    existing_tags = []
+    if tag_path.exists():
+        try:
+            content = tag_path.read_text(encoding='utf-8').strip()
+            existing_tags = [t.strip() for t in content.split(',') if t.strip()]
+        except Exception:
+            existing_tags = []
 
-    elif command == 'organize':
-        if len(sys.argv) < 3:
-            print("Error: Please specify a directory to organize.")
-            print("Usage: python organizer.py organize <directory>")
-            sys.exit(1)
-        directory = Path(sys.argv[2])
-        result = organize_directory(directory)
-        if result:
-            print(f"\nOrganized {result['moved']} files into category folders:")
-            for file_type, files in result['categories'].items():
-                print(f"  .{file_type}: {len(files)} files")
-            if result['skipped'] > 0:
-                print(f"\nSkipped {result['skipped']} files due to errors.")
+    # Add new tags (avoid duplicates)
+    new_tags = [t.strip() for t in tags_input.split(',') if t.strip()]
+    all_tags = list(set(existing_tags + new_tags))
 
-    elif command == 'tag':
-        if len(sys.argv) < 4:
-            print("Error: Please specify a file and tags.")
-            print("Usage: python organizer.py tag <filepath> <tags>")
-            sys.exit(1)
-        filepath = Path(sys.argv[2])
-        tags = sys.argv[3]
-        if filepath.exists():
-            tag_file(filepath, tags)
-        else:
-            print(f"Error: File '{filepath}' does not exist.")
+    tag_path.write_text(','.join(all_tags), encoding='utf-8')
+    return {
+        'success': True,
+        'filepath': filepath,
+        'tags': all_tags,
+    }
 
-    elif command == 'search':
-        if len(sys.argv) < 3:
-            print("Error: Please specify a search term.")
-            sys.exit(1)
-        search_term = sys.argv[2]
-        # For search, we'd need previously scanned data
-        print(f"Search for '{search_term}' - scan a directory first using 'scan' command")
 
-    elif command == 'list':
-        print("Listing functionality - scan a directory first")
+# ── pywebview API bridge ──────────────────────────────────────────────────
 
-    else:
-        print(f"Unknown command: {command}")
-        print("Usage: python organizer.py <command> [args]")
+# Default color mapping for file types
+DEFAULT_COLORS = {
+    'document': '#3B82CE',
+    'image': '#5D8A82',
+    'code': '#C9A848',
+    'archive': '#878787',
+    'media': '#B55A62',
+    'audio': '#8B5CF6',
+    'other': '#6B7080',
+}
+
+
+class JsApi:
+    """Bridge between the HTML frontend and Python backend logic."""
+
+    def scan_files(self, directory: str):
+        """Scan directory and return results to JavaScript."""
+        def callback(result):
+            # Send result to JavaScript via window call
+            window = webview.windows[0]
+            if window:
+                # Use postMessage or direct eval to call JS function
+                window.eval(f"window.pywebviewApi.handleScanResult({json.dumps(result)})")
+
+        thread = threading.Thread(target=self._scan_thread, args=(directory, callback))
+        thread.daemon = True
+        thread.start()
+
+    def _scan_thread(self, directory: str, callback):
+        """Scan directory in background thread."""
+        try:
+            result = scan_directory(directory)
+            callback(result)
+        except Exception as e:
+            callback({'error': str(e)})
+
+    def organize_files(self, directory: str):
+        """Organize directory and return results to JavaScript."""
+        def callback(result):
+            # Send result to JavaScript via window call
+            window = webview.windows[0]
+            if window:
+                window.eval(f"window.pywebviewApi.handleOrganizeResult({json.dumps(result)})")
+
+        thread = threading.Thread(target=self._organize_thread, args=(directory, callback))
+        thread.daemon = True
+        thread.start()
+
+    def _organize_thread(self, directory: str, callback):
+        """Organize directory in background thread."""
+        try:
+            result = organize_directory(directory)
+            callback(result)
+        except Exception as e:
+            callback({'error': str(e)})
+
+    def tag_file(self, filepath: str, tags_input: str):
+        """Tag a file and return result to JavaScript."""
+        def callback(result):
+            # Send result to JavaScript via window call
+            window = webview.windows[0]
+            if window:
+                window.eval(f"window.pywebviewApi.handleTagResult({json.dumps(result)})")
+
+        thread = threading.Thread(target=self._tag_thread, args=(filepath, tags_input, callback))
+        thread.daemon = True
+        thread.start()
+
+    def _tag_thread(self, filepath: str, tags_input: str, callback):
+        """Tag file in background thread."""
+        try:
+            result = tag_file(filepath, tags_input)
+            callback(result)
+        except Exception as e:
+            callback({'error': str(e)})
+
+    def browse_directory(self):
+        """Open directory browser and return selected path."""
+        import tkinter as tk
+        from tkinter import filedialog
+
+        root = tk.Tk()
+        root.withdraw()
+        directory = filedialog.askdirectory()
+        root.destroy()
+        return directory if directory else ""
+
+
+# Initialize js_api instance
+js_api = JsApi()
+
+
+# ── Entry point ─────────────────────────────────────────────────────────────
+
+
+def start_gui():
+    """Start the pywebview GUI application."""
+    window = webview.create_window(
+        'Local File Organizer',
+        'ui/index.html',
+        js_api=js_api,
+        width=900,
+        height=600,
+        resizable=True,
+    )
+    webview.start()
 
 
 if __name__ == '__main__':
-    main()
+    start_gui()

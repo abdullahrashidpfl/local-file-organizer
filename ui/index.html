@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local File Organizer</title>
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --canvas: #F8FAFC;
+            --sidebar: #FFFFFF;
+            --border: #E2E8F0;
+            --primary-text: #1A1A1A;
+            --secondary-text: #64748B;
+            --accent: #D97757;
+            --accent-hover: #B65C42;
+        }
+
+        * {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            background-color: var(--canvas);
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 240px;
+            background-color: var(--sidebar);
+            border-right: 1px solid var(--border);
+            padding: 24px 20px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .sidebar .title {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--primary-text);
+            margin-bottom: 4px;
+        }
+
+        .sidebar .subtitle {
+            font-size: 13px;
+            color: var(--secondary-text);
+            margin-bottom: 24px;
+        }
+
+        /* Folder picker card */
+        .folder-card {
+            background: var(--sidebar);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+
+        .folder-card .path {
+            color: var(--secondary-text);
+            font-size: 13px;
+            margin-bottom: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+        }
+
+        .folder-card .browse-btn {
+            width: 100%;
+            padding: 8px 12px;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--primary-text);
+            font-size: 13px;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .folder-card .browse-btn:hover {
+            border-color: var(--accent);
+        }
+
+        /* Action buttons */
+        .action-btn {
+            width: 100%;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .action-btn:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .btn-secondary {
+            background: var(--sidebar);
+            color: var(--primary-text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--secondary-text);
+        }
+
+        .btn-secondary:active {
+            background-color: #F1F5F9;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-hover);
+        }
+
+        .btn-primary:active {
+            background: #9F6047;
+        }
+
+        /* Main panel */
+        .main-panel {
+            flex: 1;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header-bar {
+            background: var(--sidebar);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-bar .status-pill {
+            padding: 4px 8px;
+            background: #F1F5F9;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--secondary-text);
+        }
+
+        .header-bar .status-pill.ready {
+            background: #F0F4F8;
+            color: var(--secondary-text);
+        }
+
+        .header-bar .status-pill.scanning {
+            background: #E2E8F0;
+            color: var(--primary-text);
+        }
+
+        .header-bar .status-pill.done {
+            background: #F0FDF4;
+            color: #10B981;
+        }
+
+        .header-bar .file-count {
+            color: var(--secondary-text);
+            font-size: 13px;
+        }
+
+        /* File list */
+        .file-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .file-list h3 {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--secondary-text);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 12px;
+        }
+
+        .file-list ul {
+            margin: 0;
+            padding: 0;
+        }
+
+        .file-list li {
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+            color: var(--primary-text);
+            font-size: 13px;
+            transition: background 0.15s;
+        }
+
+        .file-list li:last-child {
+            border-bottom: none;
+        }
+
+        .file-list li:hover {
+            background: #F1F5F9;
+        }
+
+        .file-list .empty-state {
+            padding: 40px 20px;
+            text-align: center;
+            color: var(--secondary-text);
+            font-size: 14px;
+        }
+
+        /* Bottom status bar */
+        .bottom-bar {
+            margin-top: auto;
+            padding: 12px 20px;
+            background: var(--sidebar);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: var(--secondary-text);
+        }
+
+        .bottom-bar .progress {
+            width: 200px;
+            height: 2px;
+            background: var(--border);
+            border-radius: 1px;
+            overflow: hidden;
+        }
+
+        .bottom-bar .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        /* Mobile responsive */
+        @media (max-width: 640px) {
+            .sidebar {
+                width: 100%;
+                height: auto;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .sidebar .subtitle {
+                margin-bottom: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="min-h-screen flex flex-col">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div>
+                <div class="title">Local File Organizer</div>
+                <div class="subtitle">Organize your files by type</div>
+            </div>
+
+            <!-- Folder picker card -->
+            <div class="folder-card">
+                <div class="path" id="selectedPath">Select a folder</div>
+                <button class="browse-btn" onclick="browseDirectory()">Browse</button>
+            </div>
+
+            <!-- Action buttons -->
+            <button class="action-btn btn-secondary" onclick="scanFiles()" id="scanBtn">
+                Scan
+            </button>
+
+            <button class="action-btn btn-primary" onclick="organizeFiles()" id="organizeBtn" disabled>
+                Organize
+            </button>
+
+            <button class="action-btn btn-secondary" onclick="tagFileDialog()" id="tagBtn" disabled>
+                Tag File
+            </button>
+        </aside>
+
+        <!-- Main panel -->
+        <main class="main-panel">
+            <!-- Header bar -->
+            <div class="header-bar">
+                <div class="status-pill ready" id="statusPill">Ready</div>
+                <div class="file-count" id="fileCount">0 files</div>
+            </div>
+
+            <!-- File preview list -->
+            <div class="file-list" id="fileList">
+                <div class="empty-state">Select a folder and click Scan to preview changes</div>
+            </div>
+        </main>
+
+        <!-- Bottom status bar -->
+        <div class="bottom-bar">
+            <div>Progress: <span id="progressPercent">0%</span></div>
+            <div class="progress">
+                <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // JS functions called by buttons
+        function browseDirectory() {
+            window.pywebviewApi.browseDirectory();
+        }
+
+        function scanFiles() {
+            const dir = document.getElementById('selectedPath').textContent;
+            if (dir && dir !== 'Select a folder') {
+                document.getElementById('statusPill').textContent = 'Scanning...';
+                document.getElementById('statusPill').className = 'status-pill scanning';
+                window.pywebview.api.scan_files(dir);
+            } else {
+                alert('Please select a folder first');
+            }
+        }
+
+        function organizeFiles() {
+            const dir = document.getElementById('selectedPath').textContent;
+            if (dir && dir !== 'Select a folder') {
+                document.getElementById('statusPill').textContent = 'Organizing...';
+                document.getElementById('statusPill').className = 'status-pill scanning';
+                document.getElementById('organizeBtn').disabled = true;
+                document.getElementById('scanBtn').disabled = true;
+                window.pywebview.api.organize_files(dir);
+            } else {
+                alert('Please select a folder first');
+            }
+        }
+
+        function tagFileDialog() {
+            alert('Select a file to tag (feature in progress)');
+            // This would normally open another dialog or pick from list
+        }
+
+        // API bridge - communicates with Python backend via pywebview
+        window.pywebviewApi = {
+            // Handle scan results from Python
+            handleScanResult: function(result) {
+                if (result.error) {
+                    alert('Error: ' + result.error);
+                    return;
+                }
+
+                const totalFiles = result.total_files || 0;
+                const categories = result.categories || {};
+
+                // Update status
+                document.getElementById('statusPill').className = 'status-pill ready';
+                document.getElementById('fileCount').textContent = totalFiles + ' files';
+
+                // Build file list
+                const fileList = document.getElementById('fileList');
+                fileList.innerHTML = '';
+
+                if (totalFiles === 0) {
+                    fileList.innerHTML = '<div class="empty-state">Select a folder and click Scan to preview changes</div>';
+                    return;
+                }
+
+                // Category header
+                const catsHeader = document.createElement('h3');
+                catsHeader.textContent = 'Categories';
+                fileList.appendChild(catsHeader);
+
+                // Color mapping
+                const colorMap = {
+                    'document': '#3B82CE',
+                    'image': '#5D8A82',
+                    'code': '#C9A848',
+                    'archive': '#878787',
+                    'media': '#B55A62',
+                    'audio': '#8B5CF6',
+                    'other': '#6B7080'
+                };
+
+                // Iterate categories
+                for (const [type, files] of Object.entries(categories)) {
+                    const color = colorMap[type] || '#6B7080';
+
+                    // Type tag line
+                    const typeDiv = document.createElement('div');
+                    typeDiv.style = `color: ${color}; font-weight: bold; margin-bottom: 8px;`;
+                    typeDiv.innerHTML = ' .' + type + ': ' + files.length + ' files';
+                    fileList.appendChild(typeDiv);
+
+                    // File entries
+                    const ul = document.createElement('ul');
+                    for (const f of files.slice(0, 5)) {
+                        const li = document.createElement('li');
+                        li.textContent = f.name;
+                        ul.appendChild(li);
+                    }
+                    if (files.length > 5) {
+                        const li = document.createElement('li');
+                        li.style.fontSize = '11px';
+                        li.style.color = '#64748B';
+                        li.textContent = '... and ' + (files.length - 5) + ' more';
+                        ul.appendChild(li);
+                    }
+                    fileList.appendChild(ul);
+                }
+            },
+
+            // Handle organize results from Python
+            handleOrganizeResult: function(result) {
+                if (result.error) {
+                    alert('Error: ' + result.error);
+                    return;
+                }
+
+                const moved = result.moved || 0;
+                const skipped = result.skipped || 0;
+
+                // Update UI
+                document.getElementById('statusPill').className = 'status-pill done';
+                document.getElementById('fileCount').textContent = moved + ' files organized, ' + skipped + ' skipped';
+
+                // Progress indicator
+                const total = moved + skipped;
+                const progress = total > 0 ? Math.round((moved / total) * 100) : 0;
+                document.getElementById('progressFill').style.width = progress + '%';
+                document.getElementById('progressPercent').textContent = progress + '%';
+
+                // Re-enable buttons
+                document.getElementById('organizeBtn').disabled = false;
+                document.getElementById('scanBtn').disabled = false;
+                document.getElementById('tagBtn').disabled = false;
+
+                alert('Organization complete: ' + moved + ' files moved, ' + skipped + ' skipped');
+            },
+
+            // Handle tag results from Python
+            handleTagResult: function(result) {
+                if (result.error) {
+                    alert('Error: ' + result.error);
+                    return;
+                }
+
+                if (result.success) {
+                    alert('Tagged ' + result.filepath + ' as: ' + result.tags.join(', '));
+                } else {
+                    alert('Error tagging file');
+                }
+            },
+
+            // Browse for directory
+            browseDirectory: async function() {
+                // Call Python's browse_directory method
+                const dir = await window.pywebview.api.browse_directory();
+                if (dir && dir !== '') {
+                    document.getElementById('selectedPath').textContent = dir;
+                    document.getElementById('scanBtn').disabled = false;
+                    document.getElementById('organizeBtn').disabled = false;
+                    document.getElementById('tagBtn').disabled = false;
+                }
+            }
+        };
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Check if pywebview is available
+            if (window.pywebview) {
+                console.log('pywebview API available');
+            }
+        });
+    </script>
+</body>
+</html>
