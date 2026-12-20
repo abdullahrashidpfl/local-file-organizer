@@ -326,29 +326,37 @@
 
     <script>
         // JS functions called by buttons
-        function browseDirectory() {
-            window.pywebviewApi.browseDirectory();
+        async function browseDirectory() {
+            const dir = await window.pywebview.api.browse_directory();
+            if (dir && dir !== '') {
+                document.getElementById('selectedPath').textContent = dir;
+                document.getElementById('scanBtn').disabled = false;
+                document.getElementById('organizeBtn').disabled = false;
+                document.getElementById('tagBtn').disabled = false;
+            }
         }
 
-        function scanFiles() {
+        async function scanFiles() {
             const dir = document.getElementById('selectedPath').textContent;
             if (dir && dir !== 'Select a folder') {
                 document.getElementById('statusPill').textContent = 'Scanning...';
                 document.getElementById('statusPill').className = 'status-pill scanning';
-                window.pywebview.api.scan_files(dir);
+                const result = await window.pywebview.api.scan_files(dir);
+                handleScanResult(result);
             } else {
                 alert('Please select a folder first');
             }
         }
 
-        function organizeFiles() {
+        async function organizeFiles() {
             const dir = document.getElementById('selectedPath').textContent;
             if (dir && dir !== 'Select a folder') {
                 document.getElementById('statusPill').textContent = 'Organizing...';
                 document.getElementById('statusPill').className = 'status-pill scanning';
                 document.getElementById('organizeBtn').disabled = true;
                 document.getElementById('scanBtn').disabled = true;
-                window.pywebview.api.organize_files(dir);
+                const result = await window.pywebview.api.organize_files(dir);
+                handleOrganizeResult(result);
             } else {
                 alert('Please select a folder first');
             }

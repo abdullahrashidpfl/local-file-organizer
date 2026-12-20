@@ -181,64 +181,18 @@ class JsApi:
 
     def scan_files(self, directory: str):
         """Scan directory and return results to JavaScript."""
-        def callback(result):
-            # Send result to JavaScript via window call
-            window = webview.windows[0]
-            if window:
-                # Use postMessage or direct eval to call JS function
-                window.eval(f"window.pywebviewApi.handleScanResult({json.dumps(result)})")
-
-        thread = threading.Thread(target=self._scan_thread, args=(directory, callback))
-        thread.daemon = True
-        thread.start()
-
-    def _scan_thread(self, directory: str, callback):
-        """Scan directory in background thread."""
-        try:
-            result = scan_directory(directory)
-            callback(result)
-        except Exception as e:
-            callback({'error': str(e)})
+        result = scan_directory(directory)
+        return result
 
     def organize_files(self, directory: str):
         """Organize directory and return results to JavaScript."""
-        def callback(result):
-            # Send result to JavaScript via window call
-            window = webview.windows[0]
-            if window:
-                window.eval(f"window.pywebviewApi.handleOrganizeResult({json.dumps(result)})")
-
-        thread = threading.Thread(target=self._organize_thread, args=(directory, callback))
-        thread.daemon = True
-        thread.start()
-
-    def _organize_thread(self, directory: str, callback):
-        """Organize directory in background thread."""
-        try:
-            result = organize_directory(directory)
-            callback(result)
-        except Exception as e:
-            callback({'error': str(e)})
+        result = organize_directory(directory)
+        return result
 
     def tag_file(self, filepath: str, tags_input: str):
         """Tag a file and return result to JavaScript."""
-        def callback(result):
-            # Send result to JavaScript via window call
-            window = webview.windows[0]
-            if window:
-                window.eval(f"window.pywebviewApi.handleTagResult({json.dumps(result)})")
-
-        thread = threading.Thread(target=self._tag_thread, args=(filepath, tags_input, callback))
-        thread.daemon = True
-        thread.start()
-
-    def _tag_thread(self, filepath: str, tags_input: str, callback):
-        """Tag file in background thread."""
-        try:
-            result = tag_file(filepath, tags_input)
-            callback(result)
-        except Exception as e:
-            callback({'error': str(e)})
+        result = tag_file(filepath, tags_input)
+        return result
 
     def browse_directory(self):
         """Open directory browser and return selected path."""
