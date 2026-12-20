@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Local File Organizer & Tagger - CLI tool to scan, tag, and search files."""
+"""Local File Organizer & Tagger - CLI tool to scan, tag, search, and organize files."""
 
 import sys
 import os
+import shutil
 from pathlib import Path
 from collections import defaultdict
 
@@ -123,19 +124,60 @@ def tag_file(filepath: Path, tags: str) -> bool:
         return False
 
 
-def search_files(categories: dict, search_term: str) -> list:
-    """Search indexed files by type or tag."""
-    results = []
-    search_lower = search_term.lower()
+def organize_directory(directory: Path) -> dict:
+    """Organize files in directory into category sub-folders."""
+    if not directory.exists():
+        print(f"Error: Directory '{directory}' does not exist.")
+        return {}
 
-    for file_type, files in categories.items():
-        if search_lower in file_type.lower():
-            results.extend(files)
-        elif search_lower in 'tag':
-            # Tag search would need tag file parsing
-            pass
+    if not directory.is_dir():
+        print(f"Error: '{directory}' is not a directory.")
+        return {}
 
-    return results
+    categories = defaultdict(list)
+    moved = 0
+    skipped = 0
+
+    for item in sorted(directory.rglob('*')):
+        if item.is_file():
+            file_type = detect_file_type(item)
+            category_dir = directory / file_type
+
+            # Create category sub-folder if it doesn't exist
+            try:
+                category_dir.mkdir(exist_ok=True)
+            except Exception as e:
+                print(f"Error creating {category_dir}: {e}")
+                skipped += 1
+                continue
+
+            # Move file into category folder
+            destination = category_dir / item.name
+
+            # Handle name conflicts
+            if destination.exists():
+                base = item.stem
+                ext = item.suffix
+                counter = 1
+                while destination.exists():
+                    destination = category_dir / f"{base}_{counter}{ext}"
+                    counter += 1
+
+            try:
+                shutil.move(str(item), str(destination))
+                categories[file_type].append(str(destination))
+                moved += 1
+                print(f"Moved: {item.name} to {file_type}/")
+            except Exception as e:
+                print(f"Error moving {item.name}: {e}")
+                skipped += 1
+
+    return {
+        'total_files': moved + skipped,
+        'moved': moved,
+        'skipped': skipped,
+        'categories': {k: v for k, v in sorted(categories.items())}
+    }
 
 
 def main():
@@ -144,6 +186,7 @@ def main():
         print("Usage: python organizer.py <command> [args]")
         print("\nCommands:")
         print("  scan <directory>   - Scan directory and index files")
+        print("  organize <directory> - Organize files into category folders")
         print("  tag <file> <tags>   - Tag a file with comma-separated tags")
         print("  search <term>       - Search indexed files")
         print("  list                - List all indexed files")
@@ -165,6 +208,20 @@ def main():
                     print(f"    - {f}")
                 if len(files) > 5:
                     print(f"    ... and {len(files) - 5} more")
+
+    elif command == 'organize':
+        if len(sys.argv) < 3:
+            print("Error: Please specify a directory to organize.")
+            print("Usage: python organizer.py organize <directory>")
+            sys.exit(1)
+        directory = Path(sys.argv[2])
+        result = organize_directory(directory)
+        if result:
+            print(f"\nOrganized {result['moved']} files into category folders:")
+            for file_type, files in result['categories'].items():
+                print(f"  .{file_type}: {len(files)} files")
+            if result['skipped'] > 0:
+                print(f"\nSkipped {result['skipped']} files due to errors.")
 
     elif command == 'tag':
         if len(sys.argv) < 4:
