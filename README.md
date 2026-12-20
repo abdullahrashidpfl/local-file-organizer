@@ -1,66 +1,58 @@
 # Local File Organizer & Tagger
 
-A lightweight Python CLI tool that scans directories, categorizes files by content type, supports custom tags, and provides a searchable index.
+A modern, lightweight desktop application that scans directories, categorizes files by content type, supports custom tags, and automatically organizes files into neat subdirectories.
 
-## What it does
+## Features
 
-Scans a target directory, infers file types using magic bytes/heuristics, suggests categories, lets users tag/move files, and provides search/filter capabilities across the indexed files.
+- **Modern Minimalist UI**: Clean desktop window built with `pywebview` and Tailwind CSS.
+- **Automatic Organization**: Instantly move files into category sub-folders (e.g., Documents, Images, Media).
+- **Categorization Engine**: Smart file type detection using extension mapping.
+- **Conflict Resolution**: Handles name collisions by automatically adding unique suffixes during organization.
+- **Background Operations**: All file operations run in background threads to keep the UI responsive.
+- **Sidecar Tagging**: Add metadata to any file without modifying the original data.
 
 ## Tech Stack
 
-- Python 3.11+
-- `mimetypes` for content type detection
-- `magic` (libmagic) for file type detection from binary signatures
-- `pathlib` for path manipulation
-- `collections` for data structures
-- Standard library only — no external runtime dependencies
+- **Python 3.11+**: Core backend logic.
+- **pywebview**: Native desktop window management.
+- **HTML5 / Tailwind CSS**: Modern responsive frontend.
+- **PyInstaller**: Standalone executable packaging.
+- **pathlib & shutil**: Robust file system operations.
 
 ## Local Setup
 
-```bash
+```powershell
 # Clone the repo
-git clone <repo-url>
+git clone https://github.com/abdullahrashidpfl/local-file-organizer.git
 
 # Enter the project directory
 cd local-file-organizer
 
-# Install dependencies (if any are added later)
+# Create a virtual environment
+python -m venv venv
+./venv/Scripts/activate
+
+# Install dependencies
 pip install -r requirements.txt
 ```
 
-## Usage
+## Running the App
 
-```bash
-# Scan a directory and index files
-python src/organizer.py scan /path/to/downloads
-
-# Tag a specific file
-python src/organizer.py tag /path/to/file.pdf "docs,important"
-
-# Search indexed files
-python src/organizer.py search "pdf"
-
-# List all indexed files
-python src/organizer.py list
+```powershell
+# Run the application
+python src/organizer.py
 ```
 
-## Real Output
+## Building Standalone Executable
 
-```bash
-$ python src/organizer.py scan ~/Downloads
-Scanning /home/user/Downloads...
-Found 42 files.
-  .pdf  : 8 files
-  .jpg  : 12 files
-  .zip  : 3 files
-  ... (and 19 more)
+To create a single-file executable for Windows:
 
-$ python src/organizer.py tag ~/Downloads/report.pdf "docs,work"
-Tagged /home/user/Downloads/report.pdf as: docs, work
-
-$ python src/organizer.py search "type:pdf"
-Matching files:
-  ~/Downloads/report.pdf
-  ~/Downloads/notes.pdf
-  ~/Downloads/project proposal.pdf
+```powershell
+pip install PyInstaller
+pyinstaller --noconfirm --onefile --windowed --add-data "ui/index.html;ui" src/organizer.py
 ```
+The result will be in the `dist/` directory.
+
+## License
+
+MIT License
