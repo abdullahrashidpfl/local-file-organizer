@@ -1,0 +1,3 @@
+# Local File Organizer - requirements
+# This project uses only Python standard library
+# No external dependencies needed
