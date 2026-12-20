@@ -64,7 +64,3 @@ Matching files:
   ~/Downloads/notes.pdf
   ~/Downloads/project proposal.pdf
 ```
-
-## License
-
-MIT
